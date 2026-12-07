@@ -1,5 +1,5 @@
 // Cache per uso offline: rete prima, cache se non c'è segnale.
-const C = 'posaboe-v3';
+const C = 'posaboe-v4';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', './index.html'])));
   self.skipWaiting();

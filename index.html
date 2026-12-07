@@ -2,101 +2,169 @@
 <html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a3d91">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Posaboe">
 <title>Posaboe</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-/* VOICE strumento di bordo, leggibile al sole · IDEA carta nautica con ripetitore in angolo
-   PICTURE mappa grande, numeri nel riquadro in alto a sinistra · COLOUR blu comitato, giallo boa, rosso barca
-   TYPE system-ui, cifre tabulari · LAYOUT mappa, due tasti, elenco */
-:root{--bg:#f3f5f7;--card:#fff;--ink:#0b1520;--mut:#56636e;--line:#d3dbe1;--blu:#0a3d91;--yel:#ffd400;--red:#c8102e;--ok:#0a7d3b}
-@media(prefers-color-scheme:dark){:root{--bg:#060d14;--card:#0f1b26;--ink:#eef3f7;--mut:#8b9cab;--line:#22323f;--blu:#5c9dff;--red:#ff5a6e;--ok:#38c172}}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-header{position:sticky;top:0;z-index:1001;display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;background:#0a3d91;color:#fff}
-header b{font-size:19px}
-#gps{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#999;margin-right:6px;vertical-align:middle}
-.msg{min-height:20px;font-size:14px;color:var(--ok);margin:4px 2px 6px}
-button{font:inherit;font-weight:650;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+/* VOICE iOS 27, Liquid Glass: contenuto a tutto schermo, controlli di vetro che fluttuano
+   IDEA come Mappe di Apple: carta sotto, riquadro dati in alto, pannello in basso
+   COLOUR colori di sistema iOS (blu, giallo, rosso, verde) su vetro chiaro/scuro
+   TYPE San Francisco (-apple-system), numeri arrotondati tabulari
+   LAYOUT mappa piena, HUD alto-sinistra, pulsanti tondi a destra, foglio in basso */
+:root{--blue:#007aff;--yel:#ffcc00;--red:#ff3b30;--green:#34c759;--label:#000;--l2:rgba(60,60,67,.6);--sep:rgba(60,60,67,.18);
+ --glass:rgba(255,255,255,.62);--glass2:rgba(255,255,255,.82);--rim:rgba(255,255,255,.75);--shadow:0 10px 40px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.08);--fill:rgba(120,120,128,.14);--sh:220px}
+@media(prefers-color-scheme:dark){:root{--blue:#0a84ff;--yel:#ffd60a;--red:#ff453a;--green:#30d158;--label:#fff;--l2:rgba(235,235,245,.6);--sep:rgba(84,84,88,.5);
+ --glass:rgba(30,30,32,.58);--glass2:rgba(44,44,46,.86);--rim:rgba(255,255,255,.16);--shadow:0 10px 40px rgba(0,0,0,.5);--fill:rgba(118,118,128,.28)}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#aad3df;color:var(--label);font:17px/1.3 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);border:1px solid var(--rim);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(255,255,255,.12)}
+@media(prefers-color-scheme:dark){.glass{box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.14)}}
+@media(prefers-reduced-transparency:reduce){.glass{background:var(--glass2);-webkit-backdrop-filter:none;backdrop-filter:none}}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;transition:transform .25s cubic-bezier(.2,.9,.3,1.3),filter .2s}
+button:active{transform:scale(1.06);filter:brightness(1.08)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.num{font-family:ui-rounded,-apple-system,"SF Pro Rounded",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
-<header><b>Posaboe</b><div id="gps"><span class="dot" id="gDot"></span><span id="gTxt">Attendo GPS…</span></div></header>
 
 <style>
-#wrap{position:relative;height:calc(100svh - 230px);min-height:340px;background:#aad3df}
-#map{position:absolute;inset:0}
-#hud{position:absolute;top:10px;left:10px;z-index:500;background:rgba(255,255,255,.93);color:#0b1520;border-radius:12px;padding:8px 12px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-variant-numeric:tabular-nums;min-width:150px;cursor:pointer}
-#hud .k{font-size:12px;color:#56636e;font-weight:600}
-#hD{font-size:34px;font-weight:800;line-height:1.05;white-space:nowrap}
-#hS{font-size:14px;color:#56636e;white-space:nowrap}
-#hC{font-size:24px;font-weight:750;white-space:nowrap}
-#hT{font-size:13px;font-weight:700;min-height:17px}
-#tools{position:absolute;right:10px;top:10px;z-index:500;display:flex;flex-direction:column;gap:8px}
-#tools button{min-height:44px;min-width:44px;padding:0 10px;background:rgba(255,255,255,.95);color:#0b1520;border-color:#c5ced5;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px}
-#tools button.on{background:#0a3d91;color:#fff;border-color:#0a3d91}
-#noMap{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:#0b1520;padding:20px}
+#map{position:fixed;inset:0;background:#aad3df}
+@media(prefers-color-scheme:dark){#map{background:#0b1a24}.base{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}}
 .leaflet-container{font:inherit}
-.cmt{width:24px;height:24px;background:#0a3d91;border:3px solid #fff;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.5);color:#fff;font:700 12px/18px system-ui;text-align:center}
-.mk{width:26px;height:26px;border-radius:50%;background:#ffd400;border:2px solid #6b5a00;color:#0b1520;font:800 13px/22px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.leaflet-control-attribution{background:var(--glass)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:8px 0 0 0;font-size:10px!important;color:var(--l2)!important}
+.leaflet-control-attribution a{color:var(--l2)!important}
+.leaflet-bottom.leaflet-right{bottom:calc(var(--sh) + 4px)}
+.pin-c{width:28px;height:28px;border-radius:9px;background:var(--blue);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);color:#fff;font:700 13px/22px -apple-system,system-ui;text-align:center}
+.pin-m{width:28px;height:28px;border-radius:50%;background:var(--yel);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);color:#000;font:800 13px/22px ui-rounded,-apple-system,system-ui;text-align:center}
 </style>
-<div id="wrap">
-  <div id="map" aria-label="Mappa"></div>
-  <div id="noMap">Mappa non disponibile (serve rete al primo avvio).<br>I numeri funzionano lo stesso.</div>
-  <div id="hud" title="Tocca per metri / miglia">
-    <div class="k">Dal comitato</div>
-    <div id="hD">—</div>
-    <div id="hS">fai il ping</div>
-    <div id="hT"></div>
-    <div class="k" style="margin-top:4px">Rotta bussola</div>
-    <div id="hC">—</div>
-    <div id="hV" class="k">— kn</div>
+<div id="map" aria-label="Mappa"></div>
+
+<style>
+#hud{position:fixed;z-index:500;top:calc(env(safe-area-inset-top) + 10px);left:12px;width:min(58vw,232px);border-radius:26px;padding:12px 16px 12px}
+#hud .cap{font-size:13px;font-weight:600;color:var(--l2)}
+#hD{font-size:clamp(34px,10vw,42px);font-weight:700;line-height:1.05;letter-spacing:-.5px}
+#hS{font-size:15px;color:var(--l2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#hT{font-weight:600}
+#hud hr{border:0;border-top:1px solid var(--sep);margin:9px 0 7px}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+#hC{font-size:26px;font-weight:700}
+#hV{font-size:17px;font-weight:600;color:var(--l2);text-align:right}
+#gps{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;color:var(--l2);background:var(--fill);border-radius:99px;padding:3px 10px 3px 8px}
+#gDot{width:8px;height:8px;border-radius:50%;background:#8e8e93}
+#side{position:fixed;z-index:500;top:calc(env(safe-area-inset-top) + 10px);right:12px;display:flex;flex-direction:column;gap:10px}
+.circ{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:var(--label)}
+.circ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.circ.on{color:var(--blue)}.circ.on svg path{fill:currentColor}
+#toast{position:fixed;z-index:900;left:50%;bottom:calc(var(--sh) + 22px);transform:translate(-50%,10px);opacity:0;pointer-events:none;border-radius:99px;padding:11px 18px;font-size:15px;font-weight:600;white-space:nowrap;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{color:var(--red)}
+</style>
+<div id="hud" class="glass" role="button" tabindex="0" aria-label="Distanza dal comitato, tocca per cambiare unità">
+  <div class="cap">Dal comitato</div>
+  <div id="hD" class="num">—</div>
+  <div id="hS"><span id="hS2" class="num">Fai il ping</span><span id="hT"></span></div>
+  <hr>
+  <div class="hrow"><div><div class="cap">Rotta</div><div id="hC" class="num">—</div></div><div id="hV" class="num">— kn</div></div>
+  <div id="gps"><span id="gDot"></span><span id="gTxt">GPS…</span></div>
+</div>
+<div id="side">
+  <button class="circ glass" id="bSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
+  <button class="circ glass on" id="bFol" aria-label="Segui la barca"><svg viewBox="0 0 24 24"><path d="M20.5 3.5 3.5 10.6l7.3 2.6 2.6 7.3z"/></svg></button>
+  <button class="circ glass" id="bAll" aria-label="Mostra tutto"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+
+<style>
+#sheet{position:fixed;z-index:600;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:560px;margin:0 auto;border-radius:34px;padding:6px 14px 14px}
+.grab{display:block;width:100%;height:22px;position:relative}
+.grab::after{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--l2);opacity:.6}
+.acts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.cta{height:58px;border-radius:99px;font-size:17px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 4px 14px rgba(0,0,0,.14)}
+.cta svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.cta.b{background:var(--blue);color:#fff}.cta.y{background:var(--yel);color:#000}
+.stats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 6px 2px}
+.stats span{display:block;font-size:13px;font-weight:600;color:var(--l2)}
+.stats b{font-size:24px;font-weight:700}
+#more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.9,.3,1)}
+#sheet.open #more{grid-template-rows:1fr}
+#more>div{overflow:hidden}
+.sec{font-size:13px;font-weight:600;color:var(--l2);margin:16px 6px 6px}
+.group{background:var(--fill);border-radius:22px;overflow:hidden}
+.cell{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;padding:8px 16px;border-top:1px solid var(--sep)}
+.cell:first-child{border-top:0}
+.cell .l2{color:var(--l2);font-size:15px}
+.empty{padding:14px 16px;color:var(--l2);font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.pill{height:48px;border-radius:99px;background:var(--fill);font-size:16px;font-weight:600;color:var(--blue)}
+.pill.red{color:var(--red)}
+</style>
+<div id="sheet" class="glass">
+  <button class="grab" id="bGrab" aria-label="Mostra boe segnate" aria-expanded="false"></button>
+  <div class="acts">
+    <button class="cta b" id="bPing"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></svg><span id="pTxt">Ping comitato</span></button>
+    <button class="cta y" id="bMark"><svg viewBox="0 0 24 24"><path d="M12 21.5s7-6 7-11.5a7 7 0 0 0-14 0c0 5.5 7 11.5 7 11.5z"/><circle cx="12" cy="10" r="2.5"/></svg>Segna boa</button>
   </div>
-  <div id="tools"><button id="bFol" class="on" aria-label="Segui la barca">Segui</button><button id="bAll" aria-label="Mostra tutto">Tutto</button></div>
+  <div class="stats"><div><span>Rilevamento dal comitato</span><b id="rlv" class="num">—</b></div><div style="text-align:right"><span>Velocità</span><b id="sog" class="num">—</b></div></div>
+  <div id="more"><div>
+    <div class="sec">Boe segnate</div>
+    <div class="group" id="list"></div>
+    <div class="row"><button class="pill" id="bCopy">Copia elenco</button><button class="pill red" id="bClr">Cancella</button></div>
+  </div></div>
 </div>
 
 <style>
-main{max-width:560px;margin:0 auto;padding:10px 14px calc(24px + env(safe-area-inset-bottom))}
-.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.pri{background:#0a3d91;border-color:#0a3d91;color:#fff;font-size:18px;min-height:64px}
-.yel{background:var(--yel);border-color:#c9a800;color:#0b1520;font-size:18px;min-height:64px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
-h2{font-size:14px;font-weight:600;color:var(--mut);margin:0 0 4px}
-.row2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.val{font-size:26px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mut{color:var(--mut);font-size:14px}
-.li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.li:first-child{border-top:0}.li b{white-space:nowrap}
-.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1;min-height:44px;font-size:15px}
-.danger{color:var(--red)}
-summary{min-height:44px;display:flex;align-items:center;color:var(--mut);cursor:pointer}
-label{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px}
-input,select{font:inherit;font-size:17px;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-input[type=checkbox]{width:24px;height:24px;min-height:24px;accent-color:#0a3d91}
+.scrim{position:fixed;inset:0;z-index:1000;display:none;background:rgba(0,0,0,.25)}
+.scrim.show{display:block;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+@keyframes pop{from{transform:scale(1.12);opacity:0}}
+.modal{position:absolute;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:560px;margin:0 auto;max-height:86dvh;overflow:auto;border-radius:34px;padding:8px 14px 18px;background:var(--glass2);animation:rise .35s cubic-bezier(.2,.9,.3,1)}
+.mhead{display:grid;grid-template-columns:50px 1fr 50px;align-items:center;padding:4px 0 6px}
+.mhead h1{margin:0;text-align:center;font-size:17px;font-weight:600}
+.done{width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;justify-self:end}
+.done svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:99px;padding:3px}
+.seg button{min-height:34px;padding:0 12px;border-radius:99px;font-size:14px;font-weight:600;color:var(--label)}
+.seg button.on{background:var(--glass2);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.cell input[type=text]{width:84px;min-height:36px;border:0;border-radius:10px;background:var(--fill);color:var(--label);font:inherit;font-size:17px;text-align:right;padding:0 10px}
+.sw{position:relative;width:62px;height:28px;flex:none}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw span{position:absolute;inset:0;border-radius:99px;background:rgba(120,120,128,.32);transition:background .25s;pointer-events:none}
+.sw span::after{content:"";position:absolute;top:2px;left:2px;width:38px;height:24px;border-radius:99px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.2,.9,.3,1.3)}
+.sw input:checked+span{background:var(--green)}
+.sw input:checked+span::after{transform:translateX(20px)}
+.sw input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+.foot{font-size:13px;color:var(--l2);margin:8px 16px 0}
+.alert{position:absolute;left:50%;top:50%;width:min(300px,86vw);transform:translate(-50%,-50%);border-radius:32px;padding:20px 18px 16px;text-align:center;background:var(--glass2);animation:pop .25s cubic-bezier(.2,.9,.3,1.2)}
+.alert b{display:block;font-size:17px;font-weight:600}
+.alert p{margin:6px 0 16px;font-size:15px;color:var(--l2)}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ab button{height:48px;border-radius:99px;background:var(--fill);font-weight:600}
+.ab .dz{background:var(--red);color:#fff}
+#cTxt{display:none;width:100%;min-height:130px;margin-top:10px;font:13px/1.4 ui-monospace,monospace;background:var(--fill);color:var(--label);border:0;border-radius:16px;padding:10px}
 </style>
-<main>
-  <div class="btns"><button class="pri" id="bPing">PING COMITATO</button><button class="yel" id="bMark">Segna boa</button></div>
-  <div class="msg" id="pMsg"></div>
-  <div class="card row2"><div><h2>Sei a rilevamento dal comitato</h2><div class="val" id="rlv">—</div></div><div style="text-align:right"><h2>Velocità</h2><div class="val" id="sog">—</div></div></div>
-  <div class="card">
-    <h2>Boe segnate</h2>
-    <div id="list"></div>
-    <div class="row"><button id="bCopy">Copia elenco</button><button class="danger" id="bClr">Cancella</button></div>
-    <textarea id="cTxt" readonly style="display:none;width:100%;min-height:140px;margin-top:8px;font:14px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px"></textarea>
+<div class="scrim" id="set"><div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="setH">
+  <div class="mhead"><span></span><h1 id="setH">Impostazioni</h1><button class="done" id="bDone" aria-label="Fine"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>
+  <div class="sec">Misure</div>
+  <div class="group">
+    <div class="cell">Gradi<div class="seg" data-seg="mag"><button data-v="1">Magnetici</button><button data-v="0">Veri</button></div></div>
+    <div class="cell"><span>Declinazione <span class="l2">°E</span></span><input type="text" id="sDec" inputmode="decimal" aria-label="Declinazione in gradi est"></div>
+    <div class="cell">Distanza<div class="seg" data-seg="unit"><button data-v="nm">Miglia</button><button data-v="m">Metri</button></div></div>
   </div>
-  <details class="card">
-    <summary>Impostazioni</summary>
-    <label>Gradi <select id="sMag"><option value="1">Magnetici (bussola)</option><option value="0">Veri</option></select></label>
-    <label>Declinazione (°E) <input id="sDec" inputmode="decimal" style="width:90px;text-align:right"></label>
-    <label>Distanza in <select id="sU"><option value="nm">Miglia (NM)</option><option value="m">Metri</option></select></label>
-    <label>Simboli nautici (OpenSeaMap) <input type="checkbox" id="sSea"></label>
-    <label>Simulazione (prova a terra) <input type="checkbox" id="sSim"></label>
-    <div class="mut" id="cInfo"></div>
-  </details>
-</main>
+  <div class="sec">Mappa</div>
+  <div class="group">
+    <div class="cell">Simboli nautici<label class="sw"><input type="checkbox" id="sSea" aria-label="Simboli nautici OpenSeaMap"><span></span></label></div>
+    <div class="cell">Simulazione a terra<label class="sw"><input type="checkbox" id="sSim" aria-label="Simulazione"><span></span></label></div>
+  </div>
+  <div class="foot" id="cInfo"></div>
+  <textarea id="cTxt" readonly aria-label="Elenco da copiare"></textarea>
+</div></div>
+<div class="scrim" id="alert"><div class="alert glass" role="alertdialog" aria-modal="true"><b id="aT"></b><p id="aM"></p><div class="ab"><button id="aNo">Annulla</button><button class="dz" id="aOk">OK</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -116,37 +184,46 @@ const fB=t=>String(Math.round(S.mag?n360(t-S.decl):t)%360).padStart(3,'0')+'°';
 const fNM=m=>com(m/NM,2)+' NM',fM=m=>Math.round(m)+' m';
 const hhmm=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
 function fLL(p){const f=(v,P,N,w)=>{const a=Math.abs(v);let d=Math.floor(a),m=(a-d)*60;if(m>=59.9995){d++;m=0}return String(d).padStart(w,'0')+'°'+com(m,3).padStart(6,'0')+"'"+(v>=0?P:N)};return f(p.lat,'N','S',2)+' '+f(p.lon,'E','W',3)}
-const flash=(t,bad)=>{const e=$('pMsg');e.textContent=t;e.style.color=bad?'var(--red)':'';clearTimeout(e._t);e._t=setTimeout(()=>e.textContent='',5000)};
+const buzz=()=>{if(navigator.vibrate)navigator.vibrate(12)};
+
+/* ---- Toast e avvisi in stile iOS ---- */
+function toast(t,bad){const e=$('toast');e.textContent=t;e.classList.toggle('bad',!!bad);e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)}
+let aCb=null;
+function ask(t,m,ok,cb){$('aT').textContent=t;$('aM').textContent=m;$('aOk').textContent=ok;aCb=cb;$('alert').classList.add('show');$('aNo').focus()}
+$('aNo').onclick=()=>{$('alert').classList.remove('show');aCb=null};
+$('aOk').onclick=()=>{$('alert').classList.remove('show');const f=aCb;aCb=null;if(f)f()};
+
+/* ---- Foglio in basso ---- */
+const sheet=$('sheet');
+const setOpen=o=>{sheet.classList.toggle('open',o);$('bGrab').setAttribute('aria-expanded',o)};
+$('bGrab').onclick=()=>setOpen(!sheet.classList.contains('open'));
+let ty=null;sheet.addEventListener('touchstart',e=>{ty=e.touches[0].clientY},{passive:true});
+sheet.addEventListener('touchend',e=>{if(ty==null)return;const dy=e.changedTouches[0].clientY-ty;ty=null;if(dy<-35)setOpen(true);else if(dy>35)setOpen(false)});
+new ResizeObserver(()=>document.documentElement.style.setProperty('--sh',sheet.offsetHeight+'px')).observe(sheet);
 
 /* ---- Mappa ---- */
 let map=null,seaL=null,meM=null,accC=null,cmtM=null,lineL=null,trk=null,mkL=null,follow=true,first=true;
 const LL=p=>[p.lat,p.lon];
-const boat=r=>L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:r==null
-  ?'<svg width="34" height="34" viewBox="-17 -17 34 34"><circle r="8" fill="#c8102e" stroke="#fff" stroke-width="3"/></svg>'
-  :`<svg width="34" height="34" viewBox="-17 -17 34 34"><path transform="rotate(${r})" d="M0-15L9 11L0 6L-9 11Z" fill="#c8102e" stroke="#fff" stroke-width="2.5"/></svg>`});
+const boat=r=>L.divIcon({className:'',iconSize:[40,40],iconAnchor:[20,20],html:r==null
+  ?'<svg width="40" height="40" viewBox="-20 -20 40 40"><circle r="16" fill="rgba(0,122,255,.18)"/><circle r="8" fill="#007aff" stroke="#fff" stroke-width="3"/></svg>'
+  :`<svg width="40" height="40" viewBox="-20 -20 40 40"><circle r="16" fill="rgba(0,122,255,.18)"/><path transform="rotate(${r})" d="M0-15L9 10L0 5L-9 10Z" fill="#007aff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`});
 if(typeof L!=='undefined'){
-  map=L.map('map',{zoomControl:false}).setView(S.cmt?LL(S.cmt):[40.797,13.43],S.cmt?16:14);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  map=L.map('map',{zoomControl:false,attributionControl:false}).setView(S.cmt?LL(S.cmt):[40.797,13.43],S.cmt?16:14);
+  L.control.attribution({position:'bottomright',prefix:false}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'base',attribution:'© OpenStreetMap'}).addTo(map);
   seaL=L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenSeaMap'});
   if(S.sea)seaL.addTo(map);
-  trk=L.polyline([],{color:'#c8102e',weight:3,opacity:.6}).addTo(map);
-  lineL=L.polyline([],{color:'#0a3d91',weight:3,dashArray:'8 8'}).addTo(map);
+  trk=L.polyline([],{color:'#007aff',weight:4,opacity:.45,lineCap:'round'}).addTo(map);
+  lineL=L.polyline([],{color:'#ff3b30',weight:3,dashArray:'2 9',lineCap:'round'}).addTo(map);
   mkL=L.layerGroup().addTo(map);
   map.on('dragstart',()=>{follow=false;$('bFol').classList.remove('on')});
-}else{$('noMap').style.display='grid'}
-function mapCmt(){
-  if(!map)return;
-  if(cmtM){cmtM.remove();cmtM=null}
-  if(S.cmt)cmtM=L.marker(LL(S.cmt),{icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:'<div class="cmt">C</div>'}),zIndexOffset:500}).addTo(map);
 }
-function mapMarks(){
-  if(!map)return;mkL.clearLayers();
-  S.marks.forEach((m,i)=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,13],html:`<div class="mk">${i+1}</div>`})}).addTo(mkL));
-}
-function fitAll(){
-  if(!map)return;const pts=[];if(S.cmt)pts.push(LL(S.cmt));if(fix)pts.push(LL(fix));S.marks.forEach(m=>pts.push([m.lat,m.lon]));
-  if(pts.length>1)map.fitBounds(pts,{padding:[70,70],maxZoom:17});else if(pts.length)map.setView(pts[0],16);
-}
+function mapCmt(){if(!map)return;if(cmtM){cmtM.remove();cmtM=null}
+  if(S.cmt)cmtM=L.marker(LL(S.cmt),{icon:L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:'<div class="pin-c">C</div>'}),zIndexOffset:500}).addTo(map)}
+function mapMarks(){if(!map)return;mkL.clearLayers();
+  S.marks.forEach((m,i)=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:`<div class="pin-m">${i+1}</div>`})}).addTo(mkL))}
+function fitAll(){if(!map)return;const pts=[];if(S.cmt)pts.push(LL(S.cmt));if(fix)pts.push(LL(fix));S.marks.forEach(m=>pts.push([m.lat,m.lon]));
+  if(pts.length>1)map.fitBounds(pts,{paddingTopLeft:[40,$('hud').offsetHeight+40],paddingBottomRight:[70,sheet.offsetHeight+40],maxZoom:17});else if(pts.length)map.setView(pts[0],16)}
 $('bFol').onclick=()=>{follow=true;$('bFol').classList.add('on');if(map&&fix)map.setView(LL(fix),Math.max(map.getZoom(),15))};
 $('bAll').onclick=()=>{follow=false;$('bFol').classList.remove('on');fitAll()};
 
@@ -162,9 +239,9 @@ function onFix(lat,lon,acc,spd,hdg){
   if(hasH&&sog>0.4)cog=hdg;
   fix={lat,lon,acc,t};buf.push(fix);while(buf.length&&t-buf[0].t>10000)buf.shift();
   if(map){
-    const moving=cog!=null&&sog>0.5;
-    if(!meM){meM=L.marker(LL(fix),{icon:boat(moving?cog:null),zIndexOffset:1000}).addTo(map);accC=L.circle(LL(fix),{radius:acc,weight:1,color:'#c8102e',fillOpacity:.08}).addTo(map)}
-    else{meM.setLatLng(LL(fix));meM.setIcon(boat(moving?cog:null));accC.setLatLng(LL(fix)).setRadius(acc)}
+    const mv=cog!=null&&sog>0.5;
+    if(!meM){meM=L.marker(LL(fix),{icon:boat(mv?cog:null),zIndexOffset:1000}).addTo(map);accC=L.circle(LL(fix),{radius:acc,weight:0,fillColor:'#007aff',fillOpacity:.1}).addTo(map)}
+    else{meM.setLatLng(LL(fix));meM.setIcon(boat(mv?cog:null));accC.setLatLng(LL(fix)).setRadius(acc)}
     if(!lastT||dist(lastT,fix)>=5){trk.addLatLng(LL(fix));lastT=fix;const a=trk.getLatLngs();if(a.length>3000)trk.setLatLngs(a.slice(-3000))}
     if(first){first=false;map.setView(LL(fix),16)}else if(follow)map.panTo(LL(fix),{animate:true,duration:.5});
   }
@@ -172,9 +249,9 @@ function onFix(lat,lon,acc,spd,hdg){
 }
 function startGPS(){
   if(!('geolocation' in navigator)){gErr='GPS non disponibile';draw();return}
-  if(!window.isSecureContext)gErr='Serve HTTPS per il GPS';
+  if(!window.isSecureContext)gErr='Serve HTTPS';
   wid=navigator.geolocation.watchPosition(p=>onFix(p.coords.latitude,p.coords.longitude,p.coords.accuracy,p.coords.speed,p.coords.heading),
-    e=>{gErr=e.code===1?'Permesso GPS negato':'GPS: '+e.message;draw()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    e=>{gErr=e.code===1?'Posizione negata':'GPS assente';draw()},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
 }
 function setSim(on){
   if(wid!=null&&navigator.geolocation)navigator.geolocation.clearWatch(wid);wid=null;clearInterval(simT);
@@ -187,67 +264,73 @@ function setSim(on){
 /* ---- Numeri ---- */
 function draw(){
   const age=fix?(Date.now()-fix.t)/1000:99;
-  $('gDot').style.background=gErr?'#ff5a6e':!fix||age>10?'#999':fix.acc<=10?'#38c172':'#ffd400';
-  $('gTxt').textContent=gErr||(!fix?'Attendo GPS…':(sim?'SIM · ':'')+'±'+Math.round(fix.acc)+' m');
-  const moving=cog!=null&&sog!=null&&sog>0.5;
-  $('hC').textContent=moving?fB(cog):'—';
+  $('gDot').style.background=gErr?'var(--red)':!fix||age>10?'#8e8e93':fix.acc<=10?'var(--green)':'var(--yel)';
+  $('gTxt').textContent=gErr||(!fix?'Cerco GPS…':(sim?'Simulazione · ':'GPS ')+'±'+Math.round(fix.acc)+' m');
+  const mv=cog!=null&&sog!=null&&sog>0.5;
+  $('hC').textContent=mv?fB(cog):'—';
   const kn=sog!=null?com(sog*1.94384,1)+' kn':'—';$('hV').textContent=kn;$('sog').textContent=kn;
   if(S.cmt&&fix){
     const d=dist(S.cmt,fix);
-    $('hD').textContent=S.unit==='m'?fM(d):fNM(d);$('hS').textContent=S.unit==='m'?fNM(d):fM(d);
+    $('hD').textContent=S.unit==='m'?fM(d):fNM(d);$('hS2').textContent=S.unit==='m'?fNM(d):fM(d);
     $('rlv').textContent=d<5?'—':fB(brg(S.cmt,fix));
     hist.push({t:Date.now(),d});while(hist.length&&Date.now()-hist[0].t>10000)hist.shift();
     const dd=hist.length>1?hist[hist.length-1].d-hist[0].d:0;
-    $('hT').textContent=Math.abs(dd)<3?'':dd>0?'▲ si allontana':'▼ si avvicina';$('hT').style.color=dd>0?'#0a7d3b':'#0a3d91';
+    $('hT').textContent=Math.abs(dd)<3?'':dd>0?'· ↑ si allontana':'· ↓ si avvicina';$('hT').style.color=dd>0?'var(--green)':'var(--blue)';
     if(lineL)lineL.setLatLngs([LL(S.cmt),LL(fix)]);
   }else{
-    $('hD').textContent='—';$('hS').textContent=S.cmt?'attendo GPS':'fai il ping';$('rlv').textContent='—';$('hT').textContent='';
+    $('hD').textContent='—';$('hS2').textContent=S.cmt?'Cerco GPS…':'Fai il ping';$('rlv').textContent='—';$('hT').textContent='';
     if(lineL)lineL.setLatLngs([]);
   }
-  $('bPing').textContent=S.cmt?'Rifai ping':'PING COMITATO';
-  $('cInfo').textContent=S.cmt?'Comitato: '+fLL(S.cmt)+' · ping alle '+hhmm(S.cmt.t):'';
+  $('pTxt').textContent=S.cmt?'Rifai ping':'Ping comitato';
+  $('cInfo').textContent=S.cmt?'Comitato '+fLL(S.cmt)+' · ping alle '+hhmm(S.cmt.t):'Nessun comitato salvato.';
 }
 function list(){
-  $('list').innerHTML=S.marks.length?S.marks.map((m,i)=>`<div class="li"><b>Boa ${i+1}</b><span>${fB(m.b)} · ${S.unit==='m'?fM(m.d):fNM(m.d)}</span><span class="mut">${hhmm(m.t)}</span></div>`).join(''):'<div class="mut">Nessuna. Sul punto, premi "Segna boa".</div>';
+  $('list').innerHTML=S.marks.length?S.marks.map((m,i)=>`<div class="cell"><b>Boa ${i+1}</b><span class="num">${fB(m.b)} · ${S.unit==='m'?fM(m.d):fNM(m.d)}</span><span class="l2 num">${hhmm(m.t)}</span></div>`).join(''):'<div class="empty">Nessuna. Sul punto, premi Segna boa.</div>';
   mapMarks();
 }
 
-/* ---- Pulsanti ---- */
-let pT=0;
-$('bPing').onclick=()=>{
-  if(!fix||Date.now()-fix.t>10000){flash('Nessun GPS: aspetta il pallino verde',1);return}
-  if(S.cmt&&Date.now()-pT>3000){pT=Date.now();flash('Tocca di nuovo per sostituire il comitato',1);return}
+/* ---- Azioni ---- */
+function doPing(){
   const u=buf.filter(f=>Date.now()-f.t<=5000),xs=u.length?u:[fix];
   S.cmt={lat:xs.reduce((a,f)=>a+f.lat,0)/xs.length,lon:xs.reduce((a,f)=>a+f.lon,0)/xs.length,t:Date.now()};
-  pT=0;hist=[];save();mapCmt();flash('Comitato salvato · ±'+Math.round(fix.acc)+' m');draw();
-  if(navigator.vibrate)navigator.vibrate(150);
+  hist=[];save();mapCmt();draw();buzz();toast('Comitato salvato · ±'+Math.round(fix.acc)+' m');
+}
+$('bPing').onclick=()=>{
+  if(!fix||Date.now()-fix.t>10000){toast('Nessun GPS: aspetta il pallino verde',1);return}
+  if(S.cmt)ask('Sostituire il comitato?','La posizione salvata alle '+hhmm(S.cmt.t)+' verrà sostituita con quella attuale.','Sostituisci',doPing);else doPing();
 };
 $('bMark').onclick=()=>{
-  if(!S.cmt){flash('Prima fai il ping del comitato',1);return}
-  if(!fix){flash('Nessun GPS',1);return}
-  S.marks.push({b:brg(S.cmt,fix),d:dist(S.cmt,fix),lat:fix.lat,lon:fix.lon,t:Date.now()});save();list();
-  flash('Boa '+S.marks.length+' segnata');if(navigator.vibrate)navigator.vibrate(150);
+  if(!S.cmt){toast('Prima fai il ping del comitato',1);return}
+  if(!fix){toast('Nessun GPS',1);return}
+  S.marks.push({b:brg(S.cmt,fix),d:dist(S.cmt,fix),lat:fix.lat,lon:fix.lon,t:Date.now()});save();list();buzz();
+  toast('Boa '+S.marks.length+' segnata · '+fB(S.marks[S.marks.length-1].b));
 };
 $('bCopy').onclick=async()=>{
-  if(!S.cmt)return;
+  if(!S.cmt){toast('Niente da copiare',1);return}
   let t='Comitato '+fLL(S.cmt)+'\n';S.marks.forEach((m,i)=>t+=`Boa ${i+1}: ${fB(m.b)} ${fNM(m.d)} (${fM(m.d)}) ${fLL(m)} ${hhmm(m.t)}\n`);
-  try{await navigator.clipboard.writeText(t);flash('Elenco copiato')}catch(e){const a=$('cTxt');a.style.display='block';a.value=t;a.select();flash('Copia dal riquadro')}
+  try{await navigator.clipboard.writeText(t);toast('Elenco copiato')}catch(e){$('set').classList.add('show');const a=$('cTxt');a.style.display='block';a.value=t;a.select();toast('Copia dal riquadro')}
 };
-let cT=0;$('bClr').onclick=()=>{if(Date.now()-cT>3000){cT=Date.now();flash('Tocca di nuovo per cancellare le boe',1);return}S.marks=[];save();list();cT=0};
-$('hud').onclick=()=>{S.unit=S.unit==='m'?'nm':'m';$('sU').value=S.unit;save();draw();list()};
+$('bClr').onclick=()=>{if(!S.marks.length)return;ask('Cancellare le boe?','Verranno eliminate '+S.marks.length+' boe segnate.','Cancella',()=>{S.marks=[];save();list();toast('Boe cancellate')})};
+const swapU=()=>{S.unit=S.unit==='m'?'nm':'m';save();segs();draw();list()};
+$('hud').onclick=swapU;$('hud').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();swapU()}};
 
-$('sMag').value=S.mag?'1':'0';$('sDec').value=String(S.decl).replace('.',',');$('sU').value=S.unit;$('sSea').checked=S.sea;
-$('sMag').onchange=e=>{S.mag=e.target.value==='1';save();draw();list()};
+/* ---- Impostazioni ---- */
+function segs(){document.querySelectorAll('[data-seg]').forEach(g=>{const k=g.dataset.seg,v=k==='mag'?(S.mag?'1':'0'):S[k];g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))})}
+document.querySelectorAll('[data-seg] button').forEach(b=>b.onclick=()=>{const k=b.parentNode.dataset.seg;if(k==='mag')S.mag=b.dataset.v==='1';else S[k]=b.dataset.v;save();segs();draw();list()});
+$('bSet').onclick=()=>{$('cTxt').style.display='none';$('set').classList.add('show')};
+$('bDone').onclick=()=>$('set').classList.remove('show');
+$('set').onclick=e=>{if(e.target.id==='set')$('set').classList.remove('show')};
+$('sDec').value=String(S.decl).replace('.',',');$('sSea').checked=S.sea;
 $('sDec').oninput=e=>{const v=parseFloat(e.target.value.replace(',','.'));if(isFinite(v)){S.decl=v;save();draw();list()}};
-$('sU').onchange=e=>{S.unit=e.target.value;save();draw();list()};
 $('sSea').onchange=e=>{S.sea=e.target.checked;save();if(seaL){S.sea?seaL.addTo(map):seaL.remove()}};
 $('sSim').onchange=e=>setSim(e.target.checked);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('set').classList.remove('show');$('alert').classList.remove('show')}});
 
 let wl=null;async function lock(){try{if('wakeLock' in navigator&&!wl&&document.visibilityState==='visible'){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
 document.addEventListener('click',lock);document.addEventListener('visibilitychange',lock);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
-mapCmt();list();draw();startGPS();setInterval(draw,3000);
+segs();mapCmt();list();draw();startGPS();setInterval(draw,3000);
 }
 </script>
 </body></html>
